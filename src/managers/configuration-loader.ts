@@ -36,12 +36,14 @@ export abstract class ConfigurationLoader
                 throw new NotFoundError(`Configuration file not found: ${sourceOrUri}`);
             }
 
-            const extension = sourceOrUri.split(".").pop();
+            if (sourceOrUri.startsWith(".env")) {
+                return this.env(sourceOrUri);
+            }
+
             const text = readFileSync(sourceOrUri, "utf8");
+            const extension = sourceOrUri.split(".").pop();
 
             switch (extension) {
-                case "env":
-                    return this.env(text);
                 case "yml":
                 case "yaml":
                     return this.yml(text);
@@ -59,8 +61,8 @@ export abstract class ConfigurationLoader
         this._source = extend(this._source, sourceOrUri);
     }
 
-    public env(env: string) {
-        this.load(dotenv.parse(env));
+    public env(path: string, override?: boolean) {
+        dotenv.config({ path: path, override: override });
     }
 
     public xml(xml: string): void {
