@@ -1,13 +1,15 @@
-export interface IConfiguration
-    extends IConfigurationGetter,
-        IGetEnvironmentConfiguration,
-        IConfigurationSetter,
-        IConfigurationHas,
+import { Path, Value } from "./facade";
+
+export interface IConfiguration<T extends object = any>
+    extends IConfigurationGetter<T>,
+        IConfigurationSetter<T>,
+        IConfigurationHas<T>,
         IConfigurationLoader,
-        IConfigurationUnsetter,
+        IConfigurationIterable<T>,
+        IConfigurationUnsetter<T>,
         IConfigurationClear {}
 
-export interface IConfigurationGetter {
+export interface IConfigurationGetter<T extends object = object> {
     /**
      * @description Get a configuration value.
      * @example
@@ -25,36 +27,45 @@ export interface IConfigurationGetter {
      * config.get("logger.level") // "debug"
      * config.get(["logger", "level"]) // debug
      */
-    get(key: string | string[]): string | null;
-    get<T = string | object>(key: string | string[], options?: { parse?(value: string): T }): T | null;
-    get<T = string | object>(key: string | string[], options?: { defaultValue: T; parse?(value: string): T }): T;
+    get<K extends Path<T>>(key: K): Value<T, K> | null;
+    get<K extends Path<T>, V = Value<T, K>>(key: K, options?: {
+        parse?(value: string): V;
+    }): V | null;
+    get<K extends Path<T>, V = Value<T, K>>(key: K, options?: {
+        defaultValue: V;
+        parse?(value: string): V;
+    }): V;
 }
 
-export interface IGetEnvironmentConfiguration {
-    getEnv(key: string): string | null;
-    getEnv<T = string | object>(key: string, options?: { parse?(value: string): T }): T | null;
-    getEnv<T = string | object>(key: string, options?: { defaultValue: T; parse?(value: string): T }): T;
-}
-
-export interface IConfigurationSetter {
+export interface IConfigurationSetter<T extends object = object> {
     /**
      * @description Set a configuration value.
      */
-    set<T>(key: string | string[], value: T): Promise<T>;
+    set<K extends Path<T>>(key: K, value: Value<T, K>): Promise<Value<T, K>>;
 }
 
-export interface IConfigurationUnsetter {
+export interface IConfigurationUnsetter<T extends object = object> {
     /**
      * @description Unset a configuration value.
-     */
-    unset(key: string | string[]): Promise<boolean>;
+    */
+    unset<K extends Path<T>>(key: K): Promise<boolean>;
 }
 
-export interface IConfigurationHas {
+export interface IConfigurationHas<T extends object = object> {
     /**
      * @description Check if a configuration value exists.
      */
-    has(key: string | string[]): boolean;
+    has<K extends Path<T>>(key: K): boolean;
+}
+
+export interface IConfigurationIterable<T> {
+    [Symbol.iterator](): IterableIterator<[string, T[keyof T]]>;
+
+    get source(): T;
+
+    keys(): string[];
+    values(): T[keyof T][];
+    entries(): [string, T[keyof T]][];
 }
 
 export interface IConfigurationClear {
@@ -65,31 +76,27 @@ export interface IConfigurationClear {
 }
 
 export interface IConfigurationLoader {
-    load(): Promise<void>;
-    load(uri: string): Promise<void>;
-    load(source: object): Promise<void>;
-}
-
-export interface IEnvLoader extends IConfigurationLoader {
-    env(file?: string, override?: boolean): void;
+    load(): Promise<IConfiguration>;
+    load(uri: string): Promise<IConfiguration>;
+    load(source: object): Promise<IConfiguration>;
 }
 
 export interface IXmlLoader extends IConfigurationLoader {
-    xml(xml: string): void;
+    xml(xml: string): Promise<IConfiguration>;
 }
 
 export interface IYmlLoader extends IConfigurationLoader {
-    yml(yaml: string): void;
+    yml(yaml: string): Promise<IConfiguration>;
 }
 
 export interface IYamlLoader extends IConfigurationLoader {
-    yaml(yaml: string): void;
+    yaml(yaml: string): Promise<IConfiguration>;
 }
 
 export interface ITomlLoader extends IConfigurationLoader {
-    toml(toml: string): void;
+    toml(toml: string): Promise<IConfiguration>;
 }
 
 export interface IJsonLoader extends IConfigurationLoader {
-    json(json: string): void;
+    json(json: string): Promise<IConfiguration>;
 }

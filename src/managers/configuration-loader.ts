@@ -1,43 +1,61 @@
-import { NotFoundError } from "@mosconautas/error";
-import dotenv from "dotenv";
+import { NotFoundException } from "@mosconautas/error";
+import { LoadOptions } from "js-yaml";
 import cloneDeep from "lodash/cloneDeep";
 import extend from "lodash/extend";
 import { existsSync, readFileSync } from "node:fs";
-import type {
-    IConfigurationLoader,
-    IEnvLoader,
-    IJsonLoader,
-    ITomlLoader,
-    IXmlLoader,
-    IYamlLoader,
-    IYmlLoader,
-} from "../configuration";
+import { ParserOptions } from "xml2js";
+import type { IConfiguration, IJsonLoader, ITomlLoader, IXmlLoader, IYamlLoader, IYmlLoader } from "../configuration";
+import { Path, Value } from "../facade";
 
-export abstract class ConfigurationLoader
-    implements IConfigurationLoader, IEnvLoader, IXmlLoader, IYmlLoader, IYamlLoader, ITomlLoader, IJsonLoader
+export abstract class ConfigurationLoader<T extends object = object>
+    implements IConfiguration<T>, IXmlLoader, IYmlLoader, IYamlLoader, ITomlLoader, IJsonLoader
 {
-    protected _source: object = {};
-
-    public get source(): object {
+    protected _source: any = {};
+    public get source(): T {
         return cloneDeep(this._source);
     }
 
-    public async load(): Promise<void>;
-    public async load(uri: string): Promise<void>;
-    public async load(source: object): Promise<void>;
-    public async load(sourceOrUri: object | string): Promise<void>;
-    public async load(sourceOrUri?: object | string): Promise<void> {
+    public [Symbol.iterator](): IterableIterator<[string, T[keyof T]]> {
+        return this.entries()[Symbol.iterator]();
+    }
+
+    public abstract get<K extends Path<T>>(key: K): Value<T, K> | null;
+    public abstract get<K extends Path<T>, V = Value<T, K>>(key: K, options?: { parse?(value: string): V }): V | null;
+    public abstract get<K extends Path<T>, V = Value<T, K>>(
+        key: K,
+        options?: { defaultValue: V; parse?(value: string): V }
+    ): V;
+
+    public abstract set<K extends Path<T>>(key: K, value: Value<T, K>): Promise<Value<T, K>>;
+    public abstract unset<K extends Path<T>>(key: K): Promise<boolean>;
+    public abstract has<K extends Path<T>>(key: K): boolean;
+
+    public abstract clear(): Promise<void>;
+
+    public keys(): string[] {
+        return Object.keys(this._source);
+    }
+
+    public values(): T[keyof T][] {
+        return Object.values(this._source);
+    }
+
+    public entries(): [string, T[keyof T]][] {
+        return Object.entries(this._source);
+    }
+
+    public async load(): Promise<IConfiguration<T>>;
+    public async load(uri: string): Promise<IConfiguration<T>>;
+    public async load(source: object): Promise<IConfiguration<T>>;
+    public async load(sourceOrUri: object | string): Promise<IConfiguration<T>>;
+    public async load(sourceOrUri?: object | string): Promise<IConfiguration<T>> {
         if (!sourceOrUri) {
             throw new TypeError("No source or uri provided");
         }
 
         if (typeof sourceOrUri === "string") {
             if (existsSync(sourceOrUri) === false) {
-                throw new NotFoundError(`Configuration file not found: ${sourceOrUri}`);
-            }
-
-            if (sourceOrUri.startsWith(".env")) {
-                return this.env(sourceOrUri);
+                throw new NotFoundException(`Configuration file not found: ${sourceOrUri}`);
             }
 
             const text = readFileSync(sourceOrUri, "utf8");
@@ -46,50 +64,50 @@ export abstract class ConfigurationLoader
             switch (extension) {
                 case "yml":
                 case "yaml":
-                    return this.yml(text);
+                    return await this.yml(text);
                 case "xml":
-                    return this.xml(text);
+                    return await this.xml(text);
                 case "toml":
-                    return this.toml(text);
+                    return await this.toml(text);
                 case "json":
-                    return this.json(text);
+                    return await this.json(text);
                 default:
                     throw new Error(`Extension "${extension}" not suported.`);
             }
         }
 
         this._source = extend(this._source, sourceOrUri);
+
+        return this;
     }
 
-    public env(path: string, override?: boolean) {
-        dotenv.config({ path: path, override: override });
+    public async xml(xml: string, options?: ParserOptions): Promise<IConfiguration> {
+        const loader = await import("xml2js");
+
+        return this.load(
+            await loader.parseStringPromise(xml, Object.assign({ explicitArray: false, mergeAttrs: true }, options))
+        );
     }
 
-    public xml(xml: string): void {
-        require("xml2js").parseString(xml, (error: Error, result: object) => {
-            if (error) {
-                throw error;
-            }
+    public async yml(yaml: string, options?: LoadOptions): Promise<IConfiguration> {
+        const loader = await import("js-yaml");
 
-            this.load(result);
+        return new Promise((resolve, reject) => {
+            loader.loadAll(yaml, (doc: any) => resolve(this.load(doc)), options);
         });
     }
 
-    public yml(yaml: string): void {
-        require("js-yaml").loadAll(yaml, (doc: object) => {
-            this.load(doc);
-        });
+    public async yaml(yaml: string, options?: LoadOptions): Promise<IConfiguration> {
+        return await this.yml(yaml, options);
     }
 
-    public yaml(yaml: string): void {
-        this.yml(yaml);
+    public async toml(toml: string): Promise<IConfiguration> {
+        const loader = await import("toml");
+
+        return this.load(loader.parse(toml));
     }
 
-    public toml(toml: string): void {
-        this.load(require("toml").parse(toml));
-    }
-
-    public json(json: string): void {
-        this.load(JSON.parse(json));
+    public async json(json: string): Promise<IConfiguration> {
+        return this.load(JSON.parse(json));
     }
 }
