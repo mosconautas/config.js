@@ -1,6 +1,5 @@
 export interface IConfiguration
     extends IConfigurationGetter,
-        IGetEnvironmentConfiguration,
         IConfigurationSetter,
         IConfigurationHas,
         IConfigurationLoader,
@@ -28,12 +27,6 @@ export interface IConfigurationGetter {
     get(key: string | string[]): string | null;
     get<T = string | object>(key: string | string[], options?: { parse?(value: string): T }): T | null;
     get<T = string | object>(key: string | string[], options?: { defaultValue: T; parse?(value: string): T }): T;
-}
-
-export interface IGetEnvironmentConfiguration {
-    getEnv(key: string): string | null;
-    getEnv<T = string | object>(key: string, options?: { parse?(value: string): T }): T | null;
-    getEnv<T = string | object>(key: string, options?: { defaultValue: T; parse?(value: string): T }): T;
 }
 
 export interface IConfigurationSetter {
@@ -65,31 +58,27 @@ export interface IConfigurationClear {
 }
 
 export interface IConfigurationLoader {
-    load(): Promise<void>;
-    load(uri: string): Promise<void>;
-    load(source: object): Promise<void>;
-}
-
-export interface IEnvLoader extends IConfigurationLoader {
-    env(file?: string, override?: boolean): void;
+    load(): Promise<IConfiguration>;
+    load(uri: string): Promise<IConfiguration>;
+    load(source: object): Promise<IConfiguration>;
 }
 
 export interface IXmlLoader extends IConfigurationLoader {
-    xml(xml: string): void;
+    xml(xml: string): Promise<IConfiguration>;
 }
 
 export interface IYmlLoader extends IConfigurationLoader {
-    yml(yaml: string): void;
+    yml(yaml: string): Promise<IConfiguration>;
 }
 
 export interface IYamlLoader extends IConfigurationLoader {
-    yaml(yaml: string): void;
+    yaml(yaml: string): Promise<IConfiguration>;
 }
 
 export interface ITomlLoader extends IConfigurationLoader {
-    toml(toml: string): void;
+    toml(toml: string): Promise<IConfiguration>;
 }
 
 export interface IJsonLoader extends IConfigurationLoader {
-    json(json: string): void;
+    json(json: string): Promise<IConfiguration>;
 }
