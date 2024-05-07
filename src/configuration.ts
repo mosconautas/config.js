@@ -1,9 +1,9 @@
-export interface IConfiguration
+export interface IConfiguration<T = any>
     extends IConfigurationGetter,
-        IGetEnvironmentConfiguration,
         IConfigurationSetter,
         IConfigurationHas,
         IConfigurationLoader,
+        IConfigurationIterable<T>,
         IConfigurationUnsetter,
         IConfigurationClear {}
 
@@ -30,12 +30,6 @@ export interface IConfigurationGetter {
     get<T = string | object>(key: string | string[], options?: { defaultValue: T; parse?(value: string): T }): T;
 }
 
-export interface IGetEnvironmentConfiguration {
-    getEnv(key: string): string | null;
-    getEnv<T = string | object>(key: string, options?: { parse?(value: string): T }): T | null;
-    getEnv<T = string | object>(key: string, options?: { defaultValue: T; parse?(value: string): T }): T;
-}
-
 export interface IConfigurationSetter {
     /**
      * @description Set a configuration value.
@@ -57,6 +51,16 @@ export interface IConfigurationHas {
     has(key: string | string[]): boolean;
 }
 
+export interface IConfigurationIterable<T> {
+    [Symbol.iterator](): IterableIterator<[string, T[keyof T]]>;
+
+    get source(): T;
+
+    keys(): string[];
+    values(): T[keyof T][];
+    entries(): [string, T[keyof T]][];
+}
+
 export interface IConfigurationClear {
     /**
      * @description Clear all configuration values.
@@ -65,31 +69,27 @@ export interface IConfigurationClear {
 }
 
 export interface IConfigurationLoader {
-    load(): Promise<void>;
-    load(uri: string): Promise<void>;
-    load(source: object): Promise<void>;
-}
-
-export interface IEnvLoader extends IConfigurationLoader {
-    env(file?: string, override?: boolean): void;
+    load(): Promise<IConfiguration>;
+    load(uri: string): Promise<IConfiguration>;
+    load(source: object): Promise<IConfiguration>;
 }
 
 export interface IXmlLoader extends IConfigurationLoader {
-    xml(xml: string): void;
+    xml(xml: string): Promise<IConfiguration>;
 }
 
 export interface IYmlLoader extends IConfigurationLoader {
-    yml(yaml: string): void;
+    yml(yaml: string): Promise<IConfiguration>;
 }
 
 export interface IYamlLoader extends IConfigurationLoader {
-    yaml(yaml: string): void;
+    yaml(yaml: string): Promise<IConfiguration>;
 }
 
 export interface ITomlLoader extends IConfigurationLoader {
-    toml(toml: string): void;
+    toml(toml: string): Promise<IConfiguration>;
 }
 
 export interface IJsonLoader extends IConfigurationLoader {
-    json(json: string): void;
+    json(json: string): Promise<IConfiguration>;
 }

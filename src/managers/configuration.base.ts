@@ -5,19 +5,27 @@ import unset from "lodash/unset";
 import type { IConfiguration } from "../configuration";
 import { ConfigurationLoader } from "./configuration-loader";
 
-export class InMemoryConfiguration extends ConfigurationLoader implements IConfiguration {
-    protected static _instance: InMemoryConfiguration;
-    public static get instance(): InMemoryConfiguration {
-        if (!InMemoryConfiguration._instance) {
-            InMemoryConfiguration._instance = new InMemoryConfiguration();
+export function config(uri: string): Configuration;
+export function config(source: object): Configuration;
+export function config(sourceOrUri: object | string): Configuration;
+export function config(sourceOrUri: object | string): Configuration {
+    return new Configuration(sourceOrUri);
+}
+
+export class Configuration extends ConfigurationLoader implements IConfiguration {
+    protected static _instance: Configuration;
+    public static get instance(): Configuration {
+        if (!Configuration._instance) {
+            Configuration._instance = new Configuration();
         }
 
-        return InMemoryConfiguration._instance;
+        return Configuration._instance;
     }
 
     constructor();
     constructor(uri: string);
     constructor(source: object);
+    constructor(sourceOrUri: object | string);
     constructor(sourceOrUri?: object | string) {
         super();
 
@@ -39,25 +47,6 @@ export class InMemoryConfiguration extends ConfigurationLoader implements IConfi
         const value = get<any, any>(this._source, key) ?? null;
 
         if (value === null) {
-            return options?.defaultValue ?? null;
-        }
-
-        return options?.parse ? options.parse(value) : value;
-    }
-
-    public getEnv(key: string): string | null;
-    public getEnv<T = string | object>(key: string, options?: { parse?(value: string): T }): T | null;
-    public getEnv<T = string | object>(key: string, options?: { defaultValue: T; parse?(value: string): T }): T;
-    public getEnv<T = string>(): T | string | null {
-        const key = arguments[0] as string;
-        const options = arguments[1] as {
-            parse?(value: string): T;
-            defaultValue?: T;
-        };
-
-        const value = process.env[key];
-
-        if (value === undefined) {
             return options?.defaultValue ?? null;
         }
 
