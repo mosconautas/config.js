@@ -1,95 +1,86 @@
-export interface IConfiguration
-    extends IConfigurationGetter,
-        IGetEnvironmentConfiguration,
-        IConfigurationSetter,
-        IConfigurationHas,
-        IConfigurationLoader,
-        IConfigurationUnsetter,
-        IConfigurationClear {}
+import get from "lodash/get";
+import has from "lodash/has";
+import set from "lodash/set";
+import unset from "lodash/unset";
+import { ConfigurationLoader } from "./configuration.loader";
+import { MissingConfigurationException, Path, Value } from "./facade";
+import { IConfiguration } from "./ports";
 
-export interface IConfigurationGetter {
-    /**
-     * @description Get a configuration value.
-     * @example
-     * // config.json
-     * {
-     *  port: 8080,
-     *  logger: {
-     *    level: "debug"
-     *  }
-     * }
-     *
-     * // main.ts
-     * config.get("port") // 8080
-     * config.get("logger") // { level: "debug" }
-     * config.get("logger.level") // "debug"
-     * config.get(["logger", "level"]) // debug
-     */
-    get(key: string | string[]): string | null;
-    get<T = string | object>(key: string | string[], options?: { parse?(value: string): T }): T | null;
-    get<T = string | object>(key: string | string[], options?: { defaultValue: T; parse?(value: string): T }): T;
+export function config<T extends object = object>(uri: string): Configuration<T>;
+export function config<T extends object = object>(source: T): Configuration<T>;
+export function config<T extends object = object>(sourceOrUri: T | string): Configuration<T>;
+export function config<T extends object = object>(sourceOrUri: T | string): Configuration<T> {
+    return new Configuration<T>(sourceOrUri);
 }
 
-export interface IGetEnvironmentConfiguration {
-    getEnv(key: string): string | null;
-    getEnv<T = string | object>(key: string, options?: { parse?(value: string): T }): T | null;
-    getEnv<T = string | object>(key: string, options?: { defaultValue: T; parse?(value: string): T }): T;
-}
+export class Configuration<T extends any = any> extends ConfigurationLoader<T> implements IConfiguration<T> {
+    protected static _instance: Configuration;
+    public static get instance(): Configuration {
+        if (!Configuration._instance) {
+            Configuration._instance = new Configuration();
+        }
 
-export interface IConfigurationSetter {
-    /**
-     * @description Set a configuration value.
-     */
-    set<T>(key: string | string[], value: T): Promise<T>;
-}
+        return Configuration._instance;
+    }
 
-export interface IConfigurationUnsetter {
-    /**
-     * @description Unset a configuration value.
-     */
-    unset(key: string | string[]): Promise<boolean>;
-}
+    constructor();
+    constructor(uri: string);
+    constructor(source: object);
+    constructor(sourceOrUri: object | string);
+    constructor(sourceOrUri?: object | string) {
+        super();
 
-export interface IConfigurationHas {
-    /**
-     * @description Check if a configuration value exists.
-     */
-    has(key: string | string[]): boolean;
-}
+        if (sourceOrUri) {
+            this.load(sourceOrUri);
+        }
+    }
 
-export interface IConfigurationClear {
-    /**
-     * @description Clear all configuration values.
-     */
-    clear(): Promise<void>;
-}
+    public get<K extends Path<T>, V = Value<T, K>>(key: K, options?: { parse?(value: string): V }): V | null {
+        const value = get<any, any>(this._source, key) ?? null;
 
-export interface IConfigurationLoader {
-    load(): Promise<void>;
-    load(uri: string): Promise<void>;
-    load(source: object): Promise<void>;
-}
+        if (value === null) {
+            return null;
+        }
 
-export interface IEnvLoader extends IConfigurationLoader {
-    env(file?: string, override?: boolean): void;
-}
+        return options?.parse ? options.parse(value) : value;
+    }
 
-export interface IXmlLoader extends IConfigurationLoader {
-    xml(xml: string): void;
-}
+    public getOrDefault<K extends Path<T>, V = Value<T, K>>(
+        key: K,
+        options: { defaultValue: V; parse?(value: string): V },
+    ): V {
+        const value = this.get<K, V>(key, options);
 
-export interface IYmlLoader extends IConfigurationLoader {
-    yml(yaml: string): void;
-}
+        if (value === null || value === undefined) {
+            return options.defaultValue;
+        }
 
-export interface IYamlLoader extends IConfigurationLoader {
-    yaml(yaml: string): void;
-}
+        return value;
+    }
 
-export interface ITomlLoader extends IConfigurationLoader {
-    toml(toml: string): void;
-}
+    public require<K extends Path<T>, V = Value<T, K>>(key: K, options?: { parse?(value: string): V }): V {
+        const value = this.get<K, V>(key, options);
 
-export interface IJsonLoader extends IConfigurationLoader {
-    json(json: string): void;
+        if (value === null || value === undefined) {
+            throw new MissingConfigurationException(key.toString());
+        }
+
+        return value as V;
+    }
+
+    public async set<K extends Path<T>>(key: K, value: Value<T, K>): Promise<Value<T, K>> {
+        return set<Value<T, K>>(this._source, key, value);
+    }
+
+    public async unset<K extends Path<T>>(key: K): Promise<boolean> {
+        return unset(this._source, key);
+    }
+
+    public has<K extends Path<T>>(key: K): boolean {
+        return has(this._source, key);
+    }
+
+    public async clear(): Promise<void> {
+        this._source = {};
+    }
 }

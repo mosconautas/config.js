@@ -1,17 +1,12 @@
 import { writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { InMemoryConfiguration } from "../src";
+import { config, Configuration } from "../src";
 
-describe(InMemoryConfiguration.name, () => {
-    let sut: InMemoryConfiguration;
-
-    beforeAll(() => {
-        sut = InMemoryConfiguration.instance;
-    });
+describe(Configuration.name, () => {
+    let sut: Configuration;
 
     beforeEach(() => {
-        sut.clear();
-        sut.load({
+        sut = config({
             port: 8080,
             logger: {
                 level: "debug",
@@ -24,11 +19,10 @@ describe(InMemoryConfiguration.name, () => {
             expect(sut.get("port")).toBe(8080);
             expect(sut.get("logger")).toEqual({ level: "debug" });
             expect(sut.get("logger.level")).toBe("debug");
-            expect(sut.get(["logger", "level"])).toBe("debug");
         });
 
         it("Should return the default value of a key", () => {
-            expect(sut.get("foo", { defaultValue: "bar" })).toBe("bar");
+            expect(sut.getOrDefault("foo", { defaultValue: "bar" })).toBe("bar");
         });
 
         it("Should return null if the key does not exist", () => {
@@ -82,89 +76,63 @@ describe(InMemoryConfiguration.name, () => {
         });
     });
 
-    describe("getEnv", () => {
-        it("Should return the value of an environment variable", () => {
-            expect(sut.getEnv("NODE_ENV")).toBe("test");
-        });
-
-        it("Should return the default value of an environment variable", () => {
-            expect(sut.getEnv("foo", { defaultValue: "bar" })).toBe("bar");
-        });
-
-        it("Should return null if the environment variable does not exist", () => {
-            expect(sut.getEnv("foo")).toBeNull();
-        });
-
-        it("Should return the transformed value of an environment variable", () => {
-            process.env.PORT = "8080";
-
-            expect(sut.getEnv("PORT", { parse: Number })).toBe(8080);
-        });
-    });
-
     describe("load", () => {
         it("Should load a configuration object", () => {
             expect(sut.get("port")).toBe(8080);
         });
 
-        it("Should override existing configuration values", () => {
+        it("Should override existing configuration values", async () => {
             expect(sut.get("port")).toBe(8080);
 
-            sut.load({ port: 3000 });
+            await sut.load({ port: 3000 });
 
             expect(sut.get("port")).toBe(3000);
         });
 
-        it("Should load a configuration file", () => {
+        it("Should load a configuration file", async () => {
             const file = `${tmpdir()}/config.json`;
 
             writeFileSync(file, JSON.stringify({ port: 3000 }));
 
-            sut.load(file);
+            await sut.load(file);
 
             expect(sut.get("port")).toBe(3000);
         });
 
-        it("Should load a configuration file from environment variable", () => {
-            sut.fromEnv("PORT=8080");
-
-            expect(sut.getEnv("PORT")).toBe("8080");
-        });
-
-        it("Should load a configuration file form yaml", () => {
-            sut.fromYaml("port: 3000");
+        it("Should load a configuration file form yaml", async () => {
+            await sut.yaml("port: 3000");
 
             expect(sut.get("port")).toBe(3000);
         });
 
-        it("Should load a configuration file form yml", () => {
-            sut.fromYml("port: 3000");
+        it("Should load a configuration file form yml", async () => {
+            await sut.yml("port: 3000");
 
             expect(sut.get("port")).toBe(3000);
         });
 
-        it("Should load a configuration file form toml", () => {
-            sut.fromToml("port = 3000");
+        it("Should load a configuration file form toml", async () => {
+            await sut.toml("port = 3000");
 
             expect(sut.get("port")).toBe(3000);
         });
 
-        it("Should load a configuration file form xml", () => {
-            sut.fromXml("<port>3000</port>");
+        it("Should load a configuration file form xml", async () => {
+            await sut.xml(`<port>3000</port>`);
 
             expect(sut.get("port", { parse: Number })).toBe(3000);
         });
 
-        it("Should throw an error if the file extension is not supported", () => {
+        it("Should throw an error if the file extension is not supported", async () => {
             const file = `${tmpdir()}/config.txt`;
 
             writeFileSync(file, JSON.stringify({ port: 3000 }));
 
-            expect(() => sut.load(file)).rejects.toThrowError("Unsupported configuration file extension: txt");
+            await expect(sut.load(file)).rejects.toThrow(`Extension "txt" not suported.`);
         });
 
-        it("Should throw an error if the file does not exist", () => {
-            expect(() => sut.load("foo.json")).rejects.toThrowError("Configuration file not found: foo.json");
+        it("Should throw an error if the file does not exist", async () => {
+            await expect(sut.load("foo.json")).rejects.toThrow("Configuration file not found: foo.json");
         });
     });
 });
