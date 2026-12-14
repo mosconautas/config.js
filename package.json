@@ -7,9 +7,13 @@
     "author": "DouglasSerena",
     "description": "This is a config plugin of mosconautas",
     "license": "GPL-3.0",
+    "publishConfig": {
+        "access": "public",
+        "registry": "https://registry.npmjs.org"
+    },
     "repository": {
         "type": "git",
-        "url": "git@github.com:mosconautas/config.js.git"
+        "url": "git+https://github.com/mosconautas/config.js.git"
     },
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
@@ -38,5 +42,9 @@
         "lodash": "^4.17.21",
         "toml": "^3.0.0",
         "xml2js": "^0.6.2"
+    },
+    "homepage": "https://github.com/mosconautas/config.js#readme",
+    "bugs": {
+        "url": "https://github.com/mosconautas/config.js/issues"
     }
 }
